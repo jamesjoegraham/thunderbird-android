@@ -12,20 +12,18 @@ import kotlin.math.max
  * Favicons are inconsistent, so every logo is first trimmed to its visible content and then handed
  * to one of two renderers:
  *
- * - Full tiles (LinkedIn, BMO) go to [BrandLogoTileRenderer], which fills the circle with the
+ * - Full tiles (LinkedIn, Amex) go to [BrandLogoTileRenderer], which fills the circle with the
  *   tile's own background colour so its rounded corners cannot show up as a rim.
  * - Cut-out marks (Google, National Bank) go to [BrandLogoCutOutRenderer], which fills the circle
  *   and scales the mark down when its corners would otherwise be clipped.
  */
 internal object BrandLogoComposer {
     private const val ALPHA_VISIBLE = 16
-    private const val ALPHA_OPAQUE = 200
-    private const val TILE_OPAQUE_RATIO = 0.9f
     private const val MIN_CONTENT_EDGE = 4
 
     fun compose(logo: Bitmap, size: Int): Bitmap {
         val square = squareOf(visibleContent(logo))
-        return if (isOpaqueTile(square)) {
+        return if (BrandLogoBackground.isOpaqueTile(square)) {
             BrandLogoTileRenderer.render(square, size)
         } else {
             BrandLogoCutOutRenderer.render(square, size)
@@ -77,12 +75,6 @@ internal object BrandLogoComposer {
             null,
         )
         return output
-    }
-
-    /** A tile covers (almost) its whole square; a circular or shaped cut-out covers noticeably less. */
-    private fun isOpaqueTile(image: Bitmap): Boolean {
-        val opaquePixels = pixelsOf(image).count { Color.alpha(it) >= ALPHA_OPAQUE }
-        return opaquePixels >= image.width * image.height * TILE_OPAQUE_RATIO
     }
 
     private fun pixelsOf(image: Bitmap): IntArray {

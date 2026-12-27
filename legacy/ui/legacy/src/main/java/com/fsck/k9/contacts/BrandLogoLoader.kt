@@ -118,7 +118,8 @@ private class BrandLogoFetcher(context: Context) {
     private val cacheDirectory = File(context.cacheDir, CACHE_DIRECTORY_NAME).apply { mkdirs() }
 
     fun fetch(domain: String): Bitmap? {
-        return loadFromDisk(domain) ?: download(domain)?.also { storeOnDisk(domain, it) }
+        val cached = loadFromDisk(domain)?.takeUnless { BrandLogoWordmark.isWordmarkTile(it) }
+        return cached ?: download(domain)?.also { storeOnDisk(domain, it) }
     }
 
     private fun loadFromDisk(domain: String): Bitmap? {
@@ -141,19 +142,28 @@ private class BrandLogoFetcher(context: Context) {
     @Suppress("SwallowedException")
     private fun download(domain: String): Bitmap? {
         return try {
-            val connection = openConnection(domain)
-            try {
-                readLogo(connection)
-            } finally {
-                connection.disconnect()
+            val logo = fetchAtSize(domain, LARGE_LOGO_SIZE)
+            if (logo == null || BrandLogoWordmark.isWordmarkTile(logo)) {
+                fetchAtSize(domain, BrandLogoWordmark.SMALL_LOGO_SIZE) ?: logo
+            } else {
+                logo
             }
         } catch (e: IOException) {
             null
         }
     }
 
-    private fun openConnection(domain: String): HttpURLConnection {
-        return (URL("$LOGO_ENDPOINT$domain&sz=$LOGO_SIZE").openConnection() as HttpURLConnection).apply {
+    private fun fetchAtSize(domain: String, size: Int): Bitmap? {
+        val connection = openConnection(domain, size)
+        try {
+            return readLogo(connection)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun openConnection(domain: String, size: Int): HttpURLConnection {
+        return (URL("$LOGO_ENDPOINT$domain&sz=$size").openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             instanceFollowRedirects = true
@@ -174,7 +184,7 @@ private class BrandLogoFetcher(context: Context) {
 
     companion object {
         private const val LOGO_ENDPOINT = "https://www.google.com/s2/favicons?domain="
-        private const val LOGO_SIZE = 128
+        private const val LARGE_LOGO_SIZE = 128
         private const val MIN_LOGO_PIXELS = 32
         private const val TIMEOUT_MS = 3000
         private const val PNG_QUALITY = 100
