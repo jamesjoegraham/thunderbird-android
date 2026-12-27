@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -13,11 +15,11 @@ import kotlin.math.roundToInt
  * circle. The mark fills the square, but shrinks a little when its corners would otherwise be cut
  * off by the circular crop.
  *
- * The square is filled with the same white the other logos use as their own disc background
- * (Google, Affirm), so a bare mark reads as a full avatar rather than a floating shape and looks
- * consistent next to logos that carry their own background. A dark mark on the app's dark
- * background would otherwise be barely visible. A mark that is itself mostly white would vanish
- * on that backdrop, so it is left on a transparent background instead.
+ * A bare mark keeps a transparent background (like National Bank's red ribbon) as long as the whole
+ * mark stands out against the dark message list. Only when a large part of the mark is dark enough
+ * to disappear into that background (LeetCode's black bracket, RobotShop's grey gear) is the square
+ * filled with the same white the other logos use as their own disc background, so the avatar still
+ * reads as a full circle and nothing is lost.
  */
 internal object BrandLogoCutOutRenderer {
     private const val ALPHA_VISIBLE = 16
@@ -25,13 +27,26 @@ internal object BrandLogoCutOutRenderer {
     private const val MIN_ZOOM = 0.5f
     private const val BACKDROP_COLOUR = 0xFFFCFCFC.toInt()
     private const val ALPHA_ART = 128
-    private const val LIGHT_ART_LIMIT = 200
-    private const val LIGHT_ART_SHARE = 0.5f
-    private const val COLOUR_CHANNELS = 3
+
+    /** The dark surface the avatar sits on in the app's dark theme. */
+    private const val SURFACE_COLOUR = 0xFF111113.toInt()
+    private const val LOW_CONTRAST_LIMIT = 2.0f
+    private const val LOW_CONTRAST_SHARE_LIMIT = 0.25f
+
+    private const val CHANNEL_MAX = 255f
+    private const val SRGB_LINEAR_THRESHOLD = 0.04045f
+    private const val SRGB_LINEAR_DIVISOR = 12.92f
+    private const val SRGB_OFFSET = 0.055f
+    private const val SRGB_GAMMA_DIVISOR = 1.055f
+    private const val SRGB_EXPONENT = 2.4f
+    private const val RED_WEIGHT = 0.2126f
+    private const val GREEN_WEIGHT = 0.7152f
+    private const val BLUE_WEIGHT = 0.0722f
+    private const val CONTRAST_OFFSET = 0.05f
 
     fun render(square: Bitmap, size: Int): Bitmap {
         val zoom = fitZoom(square)
-        val backdrop = if (isLightArtwork(square)) Color.TRANSPARENT else BACKDROP_COLOUR
+        val backdrop = if (needsBackdrop(square)) BACKDROP_COLOUR else Color.TRANSPARENT
         return if (zoom >= 1f) {
             drawCentred(square, size, size, backdrop)
         } else {
@@ -39,20 +54,42 @@ internal object BrandLogoCutOutRenderer {
         }
     }
 
-    /** True when most of the visible mark is light enough to disappear on the white backdrop. */
-    private fun isLightArtwork(square: Bitmap): Boolean {
+    /** True when too much of the mark is too close to the list background's brightness. */
+    private fun needsBackdrop(square: Bitmap): Boolean {
         val pixels = IntArray(square.width * square.height)
         square.getPixels(pixels, 0, square.width, 0, 0, square.width, square.height)
+        val surface = relativeLuminance(SURFACE_COLOUR)
         var visible = 0
-        var light = 0
+        var lowContrast = 0
         for (pixel in pixels) {
             if (Color.alpha(pixel) >= ALPHA_ART) {
                 visible++
-                val brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / COLOUR_CHANNELS
-                if (brightness > LIGHT_ART_LIMIT) light++
+                if (contrastRatio(relativeLuminance(pixel), surface) < LOW_CONTRAST_LIMIT) lowContrast++
             }
         }
-        return visible == 0 || light.toFloat() / visible > LIGHT_ART_SHARE
+        return visible > 0 && lowContrast.toFloat() / visible > LOW_CONTRAST_SHARE_LIMIT
+    }
+
+    /** WCAG contrast ratio between two relative luminances. */
+    private fun contrastRatio(first: Float, second: Float): Float {
+        val lighter = max(first, second)
+        val darker = min(first, second)
+        return (lighter + CONTRAST_OFFSET) / (darker + CONTRAST_OFFSET)
+    }
+
+    private fun relativeLuminance(colour: Int): Float {
+        return RED_WEIGHT * toLinear(Color.red(colour)) +
+            GREEN_WEIGHT * toLinear(Color.green(colour)) +
+            BLUE_WEIGHT * toLinear(Color.blue(colour))
+    }
+
+    private fun toLinear(channel: Int): Float {
+        val value = channel / CHANNEL_MAX
+        return if (value <= SRGB_LINEAR_THRESHOLD) {
+            value / SRGB_LINEAR_DIVISOR
+        } else {
+            ((value + SRGB_OFFSET) / SRGB_GAMMA_DIVISOR).pow(SRGB_EXPONENT)
+        }
     }
 
     /** How much the trimmed square has to shrink so no visible pixel falls outside the circle. */
