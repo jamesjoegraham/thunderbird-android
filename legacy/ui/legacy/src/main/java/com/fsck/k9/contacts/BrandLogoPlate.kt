@@ -1,15 +1,17 @@
 package com.fsck.k9.contacts
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * Handles a logo that is a coloured rounded square with a mark printed on it (Jane, Dental
- * Monitoring). Shrinking such a logo to keep its rounded corners clear of the avatar circle would
- * leave a dark ring around it, so instead the circle is filled with the plate's own colour and the
- * plate is drawn over it at full size.
+ * Handles a logo that is a coloured rounded square with artwork printed on it (Jane, Dental
+ * Monitoring). The circle is filled with the plate's own background colour so the rounded corners
+ * merge into the fill instead of leaving a dark ring, and the logo is drawn over it, scaled down
+ * when its artwork would otherwise be cut off by the circle.
  */
 internal object BrandLogoPlate {
     private const val ALPHA_OPAQUE = 200
@@ -18,6 +20,8 @@ internal object BrandLogoPlate {
     private const val DOMINANT_MAX_SHARE = 0.95f
     private const val ARTWORK_MIN_SHARE = 0.05f
     private const val ARTWORK_DISTANCE = 40
+    private const val FIT_RADIUS_RATIO = 0.98f
+    private const val MIN_ZOOM = 0.5f
     private const val COLOUR_QUANTISE_BITS = 3
     private const val CHANNEL_MAX = 0xFF
     private const val RED_SHIFT = 16
@@ -54,14 +58,50 @@ internal object BrandLogoPlate {
         return artwork.toFloat() / opaque.size >= ARTWORK_MIN_SHARE
     }
 
-    /** Fills the canvas with the plate colour, then draws the logo at full size over it. */
-    fun render(logo: Bitmap, size: Int, colour: Int): Bitmap {
+    /**
+     * Fills the circle with the plate's own background colour, then draws the logo over it,
+     * scaled down when the artwork runs to the tile's edge so the circle does not cut it off.
+     *
+     * The fill is the plate's background (the colour around the artwork), not its dominant colour:
+     * Dental Monitoring's dominant colour is the teal arrow itself, so filling with it would make
+     * the arrow merge into the fill and the pale-blue square would read as a squashed chevron.
+     */
+    fun render(logo: Bitmap, size: Int): Bitmap {
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(output)
-        canvas.drawColor(colour)
-        val scaled = Bitmap.createScaledBitmap(logo, size, size, true)
-        canvas.drawBitmap(scaled, 0f, 0f, null)
+        val canvas = Canvas(output)
+        val fill = BrandLogoBackground.backgroundColour(logo)
+        canvas.drawColor(fill)
+        val zoom = fitZoom(logo, fill)
+        val side = (size * zoom).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(logo, side, side, true)
+        val offset = ((size - side) / 2).toFloat()
+        canvas.drawBitmap(scaled, offset, offset, Paint(Paint.FILTER_BITMAP_FLAG))
         return output
+    }
+
+    /**
+     * How much the logo has to shrink so the artwork printed on the plate stays inside the circle.
+     * Dental Monitoring's pale-blue mark runs to the edge of its tile; drawn full size the circle
+     * cuts its outer corners off and the mark reads as squashed.
+     */
+    private fun fitZoom(logo: Bitmap, colour: Int): Float {
+        val extent = artworkExtent(logo, colour)
+        val radius = logo.width / 2f
+        return if (extent <= 0f) 1f else minOf(1f, radius * FIT_RADIUS_RATIO / extent).coerceAtLeast(MIN_ZOOM)
+    }
+
+    private fun artworkExtent(logo: Bitmap, colour: Int): Float {
+        val centre = (logo.width - 1) / 2f
+        var extent = 0f
+        for (y in 0 until logo.height) {
+            for (x in 0 until logo.width) {
+                val pixel = logo.getPixel(x, y)
+                if (Color.alpha(pixel) >= ALPHA_OPAQUE && distance(pixel, colour) > ARTWORK_DISTANCE) {
+                    extent = maxOf(extent, kotlin.math.hypot(x - centre, y - centre))
+                }
+            }
+        }
+        return extent
     }
 
     private fun opaquePixels(logo: Bitmap): List<Int> {

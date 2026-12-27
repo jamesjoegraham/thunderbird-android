@@ -41,8 +41,11 @@ internal object BrandLogoComposer {
     }
 
     private fun renderPlate(square: Bitmap, size: Int): Bitmap? {
-        val plate = BrandLogoPlate.colourOf(square)
-        return if (plate == 0) null else BrandLogoPlate.render(square, size, plate)
+        return if (BrandLogoPlate.colourOf(square) == 0) {
+            null
+        } else {
+            BrandLogoPlate.render(square, size)
+        }
     }
 
     /** Crops away the transparent padding around the visible part of the logo. */
