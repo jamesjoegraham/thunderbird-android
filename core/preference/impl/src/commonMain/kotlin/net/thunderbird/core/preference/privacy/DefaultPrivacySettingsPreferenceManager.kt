@@ -61,6 +61,10 @@ class DefaultPrivacySettingsPreferenceManager(
             key = PrivacySettingKey.AppLock.value,
             defValue = PRIVACY_SETTINGS_DEFAULT_APP_LOCK,
         ),
+        isReplySuggestionEnabled = storage.getBoolean(
+            key = PrivacySettingKey.ReplySuggestion.value,
+            defValue = PRIVACY_SETTINGS_DEFAULT_REPLY_SUGGESTION,
+        ),
     )
 
     private fun writeConfig(config: PrivacySettings) {
@@ -75,6 +79,10 @@ class DefaultPrivacySettingsPreferenceManager(
                     config.isIncognitoKeyboardEnabled,
                 )
                 storageEditor.putBoolean(PrivacySettingKey.AppLock.value, config.isAppLockEnabled)
+                storageEditor.putBoolean(
+                    PrivacySettingKey.ReplySuggestion.value,
+                    config.isReplySuggestionEnabled,
+                )
                 storageEditor.commit().also { commited ->
                     logger.verbose(TAG) { "writeConfig: storageEditor.commit() resulted in: $commited" }
                 }

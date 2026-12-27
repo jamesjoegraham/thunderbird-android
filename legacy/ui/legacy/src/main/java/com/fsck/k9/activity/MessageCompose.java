@@ -99,6 +99,7 @@ import com.fsck.k9.helper.MailTo;
 import com.fsck.k9.helper.ReplyToParser;
 import com.fsck.k9.helper.SimpleTextWatcher;
 import com.fsck.k9.helper.Utility;
+import com.fsck.k9.mail.Address;
 import com.fsck.k9.mail.Message;
 import com.fsck.k9.mail.Message.RecipientType;
 import com.fsck.k9.mail.internet.MessageExtractor;
@@ -120,10 +121,12 @@ import com.fsck.k9.message.html.DisplayHtml;
 import com.fsck.k9.ui.R;
 import com.fsck.k9.ui.base.BaseActivity;
 import com.fsck.k9.ui.compose.ComposeMessageFormatDecider;
+import com.fsck.k9.ui.compose.GhostTextController;
 import com.fsck.k9.ui.compose.IntentData;
 import com.fsck.k9.ui.compose.IntentDataMapper;
 import com.fsck.k9.ui.compose.QuotedMessageMvpView;
 import com.fsck.k9.ui.compose.QuotedMessagePresenter;
+import com.fsck.k9.ui.compose.ReplySuggestionEngine;
 import com.fsck.k9.ui.compose.WrapUriTextWatcher;
 import com.fsck.k9.ui.helper.DisplayHtmlUiFactory;
 import com.fsck.k9.ui.helper.SizeFormatter;
@@ -189,6 +192,7 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
     AttachmentPresenter.AttachmentsChangedListener, OnOpenPgpDisableListener {
 
     private static final String TAG = "MessageCompose";
+    private static final int GHOST_TEXT_ALPHA = 0x66;
     private final Logger logger = get(Logger.class);
     private final MessageExtractor messageExtractor = get(MessageExtractor.class);
     private final MessageCryptoStructureDetector messageCryptoStructureDetector =
@@ -325,6 +329,8 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
     private MessageWebView signatureHtmlPreview;
     private EditText messageContentView;
     private LinearLayout attachmentsView;
+    private GhostTextController ghostTextController;
+    private ReplySuggestionEngine replySuggestionEngine;
 
     private String referencedMessageIds;
     private String repliedToMessageId;
@@ -433,6 +439,9 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
         messageContentView = findViewById(R.id.message_content);
         messageContentView.getInputExtras(true).putBoolean("allowEmoji", true);
         applyIncognitoKeyboardSetting(messageContentView);
+        ghostTextController = new GhostTextController(messageContentView, resolveGhostTextColor());
+        ghostTextController.install();
+        replySuggestionEngine = new ReplySuggestionEngine();
 
         attachmentsView = findViewById(R.id.attachments);
 
@@ -906,7 +915,7 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
                 .setIdentity(identity)
                 .setReplyTo(replyToPresenter.getAddresses())
                 .setMessageFormat(currentMessageFormat)
-                .setText(CrLfConverter.toCrLf(messageContentView.getText()))
+                .setText(CrLfConverter.toCrLf(ghostTextController.textWithoutGhost()))
                 .setAttachments(attachmentPresenter.getAttachments())
                 .setInlineAttachments(attachmentPresenter.getInlineAttachments())
                 .setSignature(CrLfConverter.toCrLf(signatureView.getText()))
@@ -1224,6 +1233,26 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
         recipientPresenter.onSwitchIdentity();
     }
 
+    private int resolveGhostTextColor() {
+        android.util.TypedValue typedValue = new android.util.TypedValue();
+        int color = getTheme().resolveAttribute(android.R.attr.textColorSecondary, typedValue, true)
+                ? resolveAttributeColor(typedValue)
+                : android.graphics.Color.GRAY;
+        return android.graphics.Color.argb(
+                GHOST_TEXT_ALPHA,
+                android.graphics.Color.red(color),
+                android.graphics.Color.green(color),
+                android.graphics.Color.blue(color));
+    }
+
+    private int resolveAttributeColor(android.util.TypedValue typedValue) {
+        boolean isColorValue = typedValue.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && typedValue.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT;
+        return isColorValue
+                ? typedValue.data
+                : androidx.core.content.ContextCompat.getColor(this, typedValue.resourceId);
+    }
+
     private void applyIncognitoKeyboardSetting(EditText editText) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
@@ -1425,7 +1454,7 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
     }
 
     private boolean draftIsNotEmpty() {
-        if (messageContentView.getText().length() != 0) {
+        if (ghostTextController.textWithoutGhost().length() != 0) {
             return true;
         }
         if (!attachmentPresenter.createAttachmentList().isEmpty()) {
@@ -1598,6 +1627,10 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
         }
 
         updateMessageFormat();
+
+        if (action == Action.REPLY || action == Action.REPLY_ALL) {
+            maybeShowReplySuggestion(messageViewInfo);
+        }
     }
 
     private void processMessageToReplyTo(MessageViewInfo messageViewInfo) throws MessagingException {
@@ -1643,6 +1676,26 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
             setIdentityFromMessage(message);
         }
 
+    }
+
+    private void maybeShowReplySuggestion(MessageViewInfo messageViewInfo) {
+        if (!generalSettingsManager.getConfig().getPrivacy().isReplySuggestionEnabled()) {
+            return;
+        }
+        if (ghostTextController.isShowing() || messageContentView.getText().length() != 0) {
+            return;
+        }
+
+        Message message = messageViewInfo.message;
+        Address[] from = message.getFrom();
+        String senderAddress = from != null && from.length > 0 ? from[0].getAddress() : "";
+        String senderName = from != null && from.length > 0 ? from[0].getPersonal() : null;
+        String bodyText = bodyTextExtractor.getBodyTextFromMessage(messageViewInfo.rootPart, SimpleMessageFormat.TEXT);
+
+        String suggestion = replySuggestionEngine.suggestFor(senderAddress, senderName, bodyText);
+        if (suggestion != null) {
+            ghostTextController.show(suggestion);
+        }
     }
 
     private void processMessageToForward(MessageViewInfo messageViewInfo, boolean asAttachment) throws MessagingException {

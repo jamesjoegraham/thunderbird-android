@@ -565,6 +565,12 @@
             android:title="@string/global_settings_privacy_app_lock"
             />
 
+        <CheckBoxPreference
+            android:key="privacy_reply_suggestion"
+            android:summary="@string/global_settings_privacy_reply_suggestion_detail"
+            android:title="@string/global_settings_privacy_reply_suggestion"
+            />
+
     </PreferenceScreen>
 
     <PreferenceScreen

@@ -34,7 +34,7 @@ internal class ContactImageBitmapDecoder(
         } else {
             brandLogoLoader.loadBrandLogo(contactImage.address.address)
         }
-        return logo?.let { Bitmap.createScaledBitmap(it, size, size, true) }
+        return logo?.let { BrandLogoComposer.compose(it, size) }
     }
 
     private fun loadContactPhoto(contactImage: ContactImage): Bitmap? {

@@ -8,6 +8,7 @@ enum class PrivacySettingKey(val value: String) {
     HideUserAgent("hideUserAgent"),
     IncognitoKeyboard("incognitoKeyboard"),
     AppLock("appLock"),
+    ReplySuggestion("replySuggestion"),
 }
 
 interface PrivacySettingsPreferenceManager : PreferenceManager<PrivacySettings>
