@@ -9,13 +9,13 @@ import kotlin.math.max
 /**
  * Fits a brand logo into the square bitmap that is shown inside a circular avatar view.
  *
- * Favicons are inconsistent, so every logo is first trimmed to its visible content and then handed
- * to one of two renderers:
+ * Favicons are inconsistent, so every logo is first trimmed to its visible content. Then:
  *
- * - Full tiles (LinkedIn, Amex) go to [BrandLogoTileRenderer], which fills the circle with the
- *   tile's own background colour so its rounded corners cannot show up as a rim.
- * - Cut-out marks (Google, National Bank) go to [BrandLogoCutOutRenderer], which fills the circle
- *   and scales the mark down when its corners would otherwise be clipped.
+ * - Logos that carry their own background (a full tile like LinkedIn or BMO, or artwork that is
+ *   already a disc like Google) are scaled to fill the avatar circle outright, so their artwork
+ *   reaches the circle's edge with no ring around it.
+ * - Bare marks on a transparent background go to [BrandLogoCutOutRenderer], which shrinks the mark
+ *   when its corners would otherwise be clipped by the circle.
  */
 internal object BrandLogoComposer {
     private const val ALPHA_VISIBLE = 16
@@ -23,11 +23,15 @@ internal object BrandLogoComposer {
 
     fun compose(logo: Bitmap, size: Int): Bitmap {
         val square = squareOf(visibleContent(logo))
-        return if (BrandLogoBackground.isOpaqueTile(square)) {
-            BrandLogoTileRenderer.render(square, size)
-        } else {
-            BrandLogoCutOutRenderer.render(square, size)
+        return when {
+            BrandLogoShape.fillsCircle(square) -> Bitmap.createScaledBitmap(square, size, size, true)
+            else -> renderPlate(square, size) ?: BrandLogoCutOutRenderer.render(square, size)
         }
+    }
+
+    private fun renderPlate(square: Bitmap, size: Int): Bitmap? {
+        val plate = BrandLogoPlate.colourOf(square)
+        return if (plate == 0) null else BrandLogoPlate.render(square, size, plate)
     }
 
     /** Crops away the transparent padding around the visible part of the logo. */
