@@ -67,6 +67,7 @@ class GeneralSettingsDataStore(
             "privacy_incognito_keyboard" -> privacySettings.isIncognitoKeyboardEnabled
             "privacy_app_lock" -> privacySettings.isAppLockEnabled
             "privacy_reply_suggestion" -> privacySettings.isReplySuggestionEnabled
+            "privacy_brand_logo" -> privacySettings.isBrandLogoEnabled
             "debug_logging" -> debuggingSettings.isDebugLoggingEnabled
             "sync_debug_logging" -> debuggingSettings.isSyncLoggingEnabled
             "sensitive_logging" -> debuggingSettings.isSensitiveLoggingEnabled
@@ -115,6 +116,7 @@ class GeneralSettingsDataStore(
             "privacy_incognito_keyboard" -> setIsIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled = value)
             "privacy_app_lock" -> setIsAppLockEnabled(isAppLockEnabled = value)
             "privacy_reply_suggestion" -> setIsReplySuggestionEnabled(isReplySuggestionEnabled = value)
+            "privacy_brand_logo" -> setIsBrandLogoEnabled(isBrandLogoEnabled = value)
             "debug_logging" -> setIsDebugLoggingEnabled(isDebugLoggingEnabled = value)
             "sync_debug_logging" -> setIsSyncLoggingEnabled(isSyncLoggingEnabled = value)
             "sensitive_logging" -> setIsSensitiveLoggingEnabled(isSensitiveLoggingEnabled = value)
@@ -784,6 +786,17 @@ class GeneralSettingsDataStore(
             settings.copy(
                 privacy = settings.privacy.copy(
                     isReplySuggestionEnabled = isReplySuggestionEnabled,
+                ),
+            )
+        }
+    }
+
+    private fun setIsBrandLogoEnabled(isBrandLogoEnabled: Boolean) {
+        skipSaveSettings = true
+        generalSettingsManager.update { settings ->
+            settings.copy(
+                privacy = settings.privacy.copy(
+                    isBrandLogoEnabled = isBrandLogoEnabled,
                 ),
             )
         }

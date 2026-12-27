@@ -7,7 +7,13 @@ internal val contactsDiModule = module {
     factory { ContactLetterBitmapConfig(context = get(), themeManager = get(), messageListPreferencesManager = get()) }
     factory { ContactLetterBitmapCreator(letterExtractor = get(), config = get()) }
     factory { ContactPhotoLoader(contentResolver = get(), contactRepository = get(), logger = get()) }
-    factory { ContactPictureLoader(context = get(), contactLetterBitmapCreator = get()) }
-    single { BrandLogoLoader(context = get()) }
+    factory {
+        ContactPictureLoader(
+            context = get(),
+            contactLetterBitmapCreator = get(),
+            generalSettingsManager = get(),
+        )
+    }
+    single { BrandLogoLoader(context = get(), generalSettingsManager = get()) }
     factory { ContactImageBitmapDecoderFactory(contactPhotoLoader = get(), brandLogoLoader = get()) }
 }

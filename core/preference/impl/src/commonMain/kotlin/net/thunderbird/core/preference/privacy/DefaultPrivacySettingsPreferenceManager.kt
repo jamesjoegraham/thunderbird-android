@@ -65,6 +65,10 @@ class DefaultPrivacySettingsPreferenceManager(
             key = PrivacySettingKey.ReplySuggestion.value,
             defValue = PRIVACY_SETTINGS_DEFAULT_REPLY_SUGGESTION,
         ),
+        isBrandLogoEnabled = storage.getBoolean(
+            key = PrivacySettingKey.BrandLogo.value,
+            defValue = PRIVACY_SETTINGS_DEFAULT_BRAND_LOGO,
+        ),
     )
 
     private fun writeConfig(config: PrivacySettings) {
@@ -83,6 +87,7 @@ class DefaultPrivacySettingsPreferenceManager(
                     PrivacySettingKey.ReplySuggestion.value,
                     config.isReplySuggestionEnabled,
                 )
+                storageEditor.putBoolean(PrivacySettingKey.BrandLogo.value, config.isBrandLogoEnabled)
                 storageEditor.commit().also { commited ->
                     logger.verbose(TAG) { "writeConfig: storageEditor.commit() resulted in: $commited" }
                 }

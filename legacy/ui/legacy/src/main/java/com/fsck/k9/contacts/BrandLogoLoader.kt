@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import net.thunderbird.core.preference.GeneralSettingsManager
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -17,12 +18,15 @@ import java.net.URL
  */
 internal class BrandLogoLoader(
     context: Context,
+    private val generalSettingsManager: GeneralSettingsManager,
 ) {
     private val fetcher = BrandLogoFetcher(context)
     private val memoryCache = LruCache<String, Bitmap>(MEMORY_CACHE_ENTRIES)
     private val failedDomains = LruCache<String, Boolean>(FAILED_CACHE_ENTRIES)
 
     fun loadBrandLogo(emailAddress: String): Bitmap? {
+        if (!generalSettingsManager.getConfig().privacy.isBrandLogoEnabled) return null
+
         val domain = domainOf(emailAddress)
         return if (domain == null || failedDomains.get(domain) == true) {
             null

@@ -11,10 +11,12 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.FutureTarget
 import com.fsck.k9.mail.Address
 import com.fsck.k9.view.RecipientSelectView.Recipient
+import net.thunderbird.core.preference.GeneralSettingsManager
 
 class ContactPictureLoader(
     private val context: Context,
     private val contactLetterBitmapCreator: ContactLetterBitmapCreator,
+    private val generalSettingsManager: GeneralSettingsManager,
 ) {
     private val pictureSizeInPx: Int = PICTURE_SIZE.toDip(context)
     private val backgroundCacheId: String = with(contactLetterBitmapCreator.config) {
@@ -89,12 +91,20 @@ class ContactPictureLoader(
             .getOrNull()
     }
 
+    /**
+     * The [ContactImage] is a Glide cache key, so the brand logo setting has to be part of it:
+     * otherwise turning the setting off would keep serving the cached logo until the app restarts.
+     */
+    private fun brandLogoEnabled(): Boolean =
+        generalSettingsManager.getConfig().privacy.isBrandLogoEnabled
+
     private fun createContactImage(address: Address, contactLetterOnly: Boolean): ContactImage {
         return ContactImage(
             contactLetterOnly = contactLetterOnly,
             backgroundCacheId = backgroundCacheId,
             contactLetterBitmapCreator = contactLetterBitmapCreator,
             address = address,
+            brandLogoEnabled = brandLogoEnabled(),
         )
     }
 

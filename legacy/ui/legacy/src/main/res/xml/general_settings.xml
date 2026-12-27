@@ -571,6 +571,12 @@
             android:title="@string/global_settings_privacy_reply_suggestion"
             />
 
+        <CheckBoxPreference
+            android:key="privacy_brand_logo"
+            android:summary="@string/global_settings_privacy_brand_logo_detail"
+            android:title="@string/global_settings_privacy_brand_logo"
+            />
+
     </PreferenceScreen>
 
     <PreferenceScreen

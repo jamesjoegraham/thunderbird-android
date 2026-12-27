@@ -12,6 +12,7 @@ class ContactImage(
     val backgroundCacheId: String,
     val contactLetterBitmapCreator: ContactLetterBitmapCreator,
     val address: Address,
+    val brandLogoEnabled: Boolean = true,
 ) : Key {
     private val contactLetterSignature = contactLetterBitmapCreator.signatureOf(address)
 
@@ -28,6 +29,7 @@ class ContactImage(
         if (contactLetterOnly != other.contactLetterOnly) return false
         if (backgroundCacheId != other.backgroundCacheId) return false
         if (address != other.address) return false
+        if (brandLogoEnabled != other.brandLogoEnabled) return false
         if (contactLetterSignature != other.contactLetterSignature) return false
 
         return true
@@ -38,6 +40,7 @@ class ContactImage(
         result = 31 * result + backgroundCacheId.hashCode()
         result = 31 * result + address.hashCode()
         result = 31 * result + contactLetterSignature.hashCode()
+        result = 31 * result + brandLogoEnabled.hashCode()
         return result
     }
 
@@ -46,7 +49,8 @@ class ContactImage(
             "contactLetterOnly=$contactLetterOnly, " +
             "backgroundCacheId='$backgroundCacheId', " +
             "address=$address, " +
-            "contactLetterSignature='$contactLetterSignature'" +
+            "contactLetterSignature='$contactLetterSignature', " +
+            "brandLogoEnabled=$brandLogoEnabled" +
             ")"
     }
 }
