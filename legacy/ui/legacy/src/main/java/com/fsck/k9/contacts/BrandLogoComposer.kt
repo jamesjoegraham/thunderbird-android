@@ -12,8 +12,10 @@ import kotlin.math.max
  * Favicons are inconsistent, so every logo is first trimmed to its visible content. Then:
  *
  * - Logos that carry their own background (a full tile like LinkedIn or BMO, or artwork that is
- *   already a disc like Google) are scaled to fill the avatar circle outright, so their artwork
- *   reaches the circle's edge with no ring around it.
+ *   already a disc like Google) fill the avatar circle outright, so their artwork reaches the
+ *   circle's edge with no ring around it. A flat-colour tile has its artwork re-centred and fitted
+ *   by [BrandLogoTileRenderer] so a wordmark that touches the tile's edge is not clipped.
+ * - A coloured plate with a mark printed on it goes to [BrandLogoPlate].
  * - Bare marks on a transparent background go to [BrandLogoCutOutRenderer], which shrinks the mark
  *   when its corners would otherwise be clipped by the circle.
  */
@@ -24,8 +26,17 @@ internal object BrandLogoComposer {
     fun compose(logo: Bitmap, size: Int): Bitmap {
         val square = squareOf(visibleContent(logo))
         return when {
-            BrandLogoShape.fillsCircle(square) -> Bitmap.createScaledBitmap(square, size, size, true)
+            BrandLogoShape.fillsCircle(square) -> renderFilled(square, size)
             else -> renderPlate(square, size) ?: BrandLogoCutOutRenderer.render(square, size)
+        }
+    }
+
+    private fun renderFilled(square: Bitmap, size: Int): Bitmap {
+        val isTile = BrandLogoBackground.isOpaqueTile(square)
+        return if (isTile && BrandLogoTileRenderer.hasFlatBackground(square)) {
+            BrandLogoTileRenderer.render(square, size)
+        } else {
+            Bitmap.createScaledBitmap(square, size, size, true)
         }
     }
 
