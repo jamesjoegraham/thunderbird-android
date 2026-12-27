@@ -18,21 +18,22 @@
         <item>@color/material_orange_400</item>
     </integer-array>
 
+    <!-- Muted, low-saturation avatar tones so initial letters stay legible on the neutral dark theme -->
     <integer-array name="contact_picture_fallback_background_colors_dark">
-        <item>@color/material_red_600</item>
-        <item>@color/material_deep_purple_600</item>
-        <item>@color/material_light_blue_600</item>
-        <item>@color/material_green_600</item>
-        <item>@color/material_deep_orange_600</item>
-        <item>@color/material_blue_gray_600</item>
-        <item>@color/material_pink_600</item>
-        <item>@color/material_indigo_600</item>
-        <item>@color/material_cyan_600</item>
-        <item>@color/material_amber_600</item>
-        <item>@color/material_brown_600</item>
-        <item>@color/material_purple_600</item>
-        <item>@color/material_blue_600</item>
-        <item>@color/material_teal_600</item>
-        <item>@color/material_orange_600</item>
+        <item>@color/avatar_fallback_red</item>
+        <item>@color/avatar_fallback_plum</item>
+        <item>@color/avatar_fallback_blue</item>
+        <item>@color/avatar_fallback_green</item>
+        <item>@color/avatar_fallback_clay</item>
+        <item>@color/avatar_fallback_slate</item>
+        <item>@color/avatar_fallback_rose</item>
+        <item>@color/avatar_fallback_indigo</item>
+        <item>@color/avatar_fallback_cyan</item>
+        <item>@color/avatar_fallback_amber</item>
+        <item>@color/avatar_fallback_brown</item>
+        <item>@color/avatar_fallback_purple</item>
+        <item>@color/avatar_fallback_steel</item>
+        <item>@color/avatar_fallback_teal</item>
+        <item>@color/avatar_fallback_olive</item>
     </integer-array>
 </resources>

@@ -2,6 +2,7 @@ package com.fsck.k9.ui.messagelist.item
 
 import android.content.res.Resources.Theme
 import androidx.annotation.ColorInt
+import androidx.core.graphics.ColorUtils
 import com.fsck.k9.ui.resolveColorAttribute
 import com.google.android.material.R as MaterialR
 
@@ -32,8 +33,12 @@ data class MessageViewHolderColors(
     val previewActiveText: Int,
     @get:ColorInt
     val previewSelectedText: Int,
+    @get:ColorInt
+    val subject: Int,
 ) {
     companion object Companion {
+        private const val SUBJECT_SOFTEN_RATIO = 0.20f
+
         fun resolveColors(theme: Theme): MessageViewHolderColors {
             return MessageViewHolderColors(
                 active = theme.resolveColorAttribute(MaterialR.attr.colorOnSecondaryContainer),
@@ -49,6 +54,11 @@ data class MessageViewHolderColors(
                 previewText = theme.resolveColorAttribute(MaterialR.attr.colorOutline),
                 previewActiveText = theme.resolveColorAttribute(MaterialR.attr.colorOnSecondary),
                 previewSelectedText = theme.resolveColorAttribute(MaterialR.attr.colorOnSurfaceVariant),
+                subject = ColorUtils.blendARGB(
+                    theme.resolveColorAttribute(MaterialR.attr.colorOnSurface),
+                    theme.resolveColorAttribute(MaterialR.attr.colorSurface),
+                    SUBJECT_SOFTEN_RATIO,
+                ),
             )
         }
     }

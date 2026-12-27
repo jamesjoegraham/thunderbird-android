@@ -18,7 +18,7 @@
         android:contentDescription="@string/compose_action"
         android:focusable="true"
         app:layout_behavior="com.fsck.k9.ui.fab.HideFabOnScrollBehavior"
-        app:srcCompat="@drawable/ic_edit"
+        app:srcCompat="@drawable/ic_compose"
         />
 
     <androidx.compose.ui.platform.ComposeView

@@ -33,7 +33,12 @@ class FolderInfoHolder(
             type = getFolderType(outboxFolderManager, account, folderId),
             isLocalOnly = localFolder.isLocalOnly,
         )
-        return folderNameFormatter.displayName(folder)
+        val fullName = folderNameFormatter.displayName(folder)
+        return if (folder.type == FolderType.REGULAR) {
+            fullName.substringAfterLast(account.folderPathDelimiter).ifEmpty { fullName }
+        } else {
+            fullName
+        }
     }
 
     companion object {

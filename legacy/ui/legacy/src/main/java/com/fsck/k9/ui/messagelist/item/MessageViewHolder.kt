@@ -128,7 +128,9 @@ class MessageViewHolder(
             formatPreviewText(previewView, beforePreviewText, isRead, isActive, isSelected)
 
             subjectView.typeface = Typeface.create(subjectView.typeface, maybeBoldTypeface)
-            subjectView.setTextColor(foregroundColor)
+            subjectView.setTextColor(
+                if (isRead || isSelected || isActive) foregroundColor else colors.subject,
+            )
 
             val firstLineText = if (appearance.senderAboveSubject) displayName else subject
             subjectView.text = firstLineText

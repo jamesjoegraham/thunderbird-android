@@ -16,7 +16,7 @@
         android:layout_margin="@dimen/floatingActionButtonMargin"
         android:contentDescription="@string/compose_action"
         app:layout_behavior="com.fsck.k9.ui.fab.HideFabOnScrollBehavior"
-        app:srcCompat="@drawable/ic_edit"
+        app:srcCompat="@drawable/ic_compose"
         android:focusable="true"
         />
 

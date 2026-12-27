@@ -14,15 +14,27 @@ import kotlin.math.max
  */
 internal class ContactImageBitmapDecoder(
     private val contactPhotoLoader: ContactPhotoLoader,
+    private val brandLogoLoader: BrandLogoLoader,
     private val bitmapPool: BitmapPool,
 ) : ResourceDecoder<ContactImage, Bitmap> {
 
     override fun decode(contactImage: ContactImage, width: Int, height: Int, options: Options): Resource<Bitmap>? {
         val size = max(width, height)
 
-        val bitmap = loadContactPhoto(contactImage) ?: createContactLetterBitmap(contactImage, size)
+        val bitmap = loadContactPhoto(contactImage)
+            ?: loadBrandLogo(contactImage, size)
+            ?: createContactLetterBitmap(contactImage, size)
 
         return BitmapResource.obtain(bitmap, bitmapPool)
+    }
+
+    private fun loadBrandLogo(contactImage: ContactImage, size: Int): Bitmap? {
+        val logo = if (contactImage.contactLetterOnly) {
+            null
+        } else {
+            brandLogoLoader.loadBrandLogo(contactImage.address.address)
+        }
+        return logo?.let { Bitmap.createScaledBitmap(it, size, size, true) }
     }
 
     private fun loadContactPhoto(contactImage: ContactImage): Bitmap? {
@@ -39,8 +51,11 @@ internal class ContactImageBitmapDecoder(
     override fun handles(source: ContactImage, options: Options) = true
 }
 
-internal class ContactImageBitmapDecoderFactory(private val contactPhotoLoader: ContactPhotoLoader) {
+internal class ContactImageBitmapDecoderFactory(
+    private val contactPhotoLoader: ContactPhotoLoader,
+    private val brandLogoLoader: BrandLogoLoader,
+) {
     fun create(bitmapPool: BitmapPool): ContactImageBitmapDecoder {
-        return ContactImageBitmapDecoder(contactPhotoLoader, bitmapPool)
+        return ContactImageBitmapDecoder(contactPhotoLoader, brandLogoLoader, bitmapPool)
     }
 }
