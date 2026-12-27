@@ -5,21 +5,33 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import kotlin.math.abs
 
 /**
  * Draws a full tile logo (a fully opaque square, like LinkedIn, Amex or BMO) into a square that
- * gets clipped to a circle. The tile is inset and the area outside it is filled with the tile's own
- * background, so its edges cannot show up as a rim inside the circle.
+ * gets clipped to a circle.
  *
- * A tile whose background is a vertical gradient (BMO's blue) has no single matching colour. Its
- * own row colours are extrapolated outward with [BrandLogoGradient], so the fill continues the
- * tile's gradient instead of stepping to a flat colour at the tile's edge.
+ * Normally the tile is inset and the area outside it is filled with the tile's own background, so
+ * its edges cannot show up as a rim inside the circle. A tile whose background is a vertical
+ * gradient (BMO's blue) has no single matching colour, so its own row colours are extrapolated
+ * outward with [BrandLogoGradient] instead.
+ *
+ * A tile whose artwork runs right to its edge (Amex's pre-cropped wordmark) is the exception: the
+ * tile boundary would cut through the lettering, so the tile is drawn full-bleed and the circle
+ * itself provides the edge.
  */
 internal object BrandLogoTileRenderer {
     private const val TILE_INSET_RATIO = 0.16f
     private const val ALPHA_OPAQUE = 200
+    private const val EDGE_BAND = 2
+    private const val EDGE_ARTWORK_DISTANCE = 40
+    private const val EDGE_ARTWORK_LIMIT = 0.10f
 
     fun render(image: Bitmap, size: Int): Bitmap {
+        if (shouldBleed(image)) {
+            return Bitmap.createScaledBitmap(image, size, size, true)
+        }
+
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         val inset = (size * TILE_INSET_RATIO).toInt()
@@ -42,6 +54,44 @@ internal object BrandLogoTileRenderer {
         return listOf(0 to 0, lastX to 0, 0 to lastY, lastX to lastY).all { (x, y) ->
             Color.alpha(image.getPixel(x, y)) >= ALPHA_OPAQUE
         }
+    }
+
+    /**
+     * A square tile whose artwork reaches the tile's border. Insetting such a tile would draw the
+     * tile's boundary across the artwork, so it is drawn full-bleed instead.
+     */
+    private fun shouldBleed(image: Bitmap): Boolean {
+        return hasOpaqueCorners(image) && edgeArtworkFraction(image) > EDGE_ARTWORK_LIMIT
+    }
+
+    /** Share of the tile's border pixels that are artwork rather than background. */
+    private fun edgeArtworkFraction(image: Bitmap): Float {
+        val rows = BrandLogoGradient.paletteOf(image).rows
+        val width = image.width
+        val height = image.height
+        var artwork = 0
+        var total = 0
+
+        for (y in 0 until height) {
+            val reference = rows.getOrElse(y) { rows.lastOrNull() ?: Color.BLACK }
+            val onBand = y < EDGE_BAND || y >= height - EDGE_BAND
+            for (x in 0 until width) {
+                val atEdge = onBand || x < EDGE_BAND || x >= width - EDGE_BAND
+                if (atEdge) {
+                    total++
+                    if (isArtwork(image.getPixel(x, y), reference)) artwork++
+                }
+            }
+        }
+        return if (total == 0) 0f else artwork.toFloat() / total
+    }
+
+    private fun isArtwork(pixel: Int, reference: Int): Boolean {
+        if (Color.alpha(pixel) < ALPHA_OPAQUE) return true
+        val distance = abs(Color.red(pixel) - Color.red(reference)) +
+            abs(Color.green(pixel) - Color.green(reference)) +
+            abs(Color.blue(pixel) - Color.blue(reference))
+        return distance > EDGE_ARTWORK_DISTANCE
     }
 
     /** Fills the whole canvas with the tile's edge gradient, continued past the tile's edges. */
