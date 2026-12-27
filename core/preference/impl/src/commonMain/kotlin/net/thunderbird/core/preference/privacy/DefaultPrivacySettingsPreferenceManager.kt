@@ -57,6 +57,10 @@ class DefaultPrivacySettingsPreferenceManager(
             key = PrivacySettingKey.IncognitoKeyboard.value,
             defValue = PRIVACY_SETTINGS_DEFAULT_INCOGNITO_KEYBOARD,
         ),
+        isAppLockEnabled = storage.getBoolean(
+            key = PrivacySettingKey.AppLock.value,
+            defValue = PRIVACY_SETTINGS_DEFAULT_APP_LOCK,
+        ),
     )
 
     private fun writeConfig(config: PrivacySettings) {
@@ -70,6 +74,7 @@ class DefaultPrivacySettingsPreferenceManager(
                     PrivacySettingKey.IncognitoKeyboard.value,
                     config.isIncognitoKeyboardEnabled,
                 )
+                storageEditor.putBoolean(PrivacySettingKey.AppLock.value, config.isAppLockEnabled)
                 storageEditor.commit().also { commited ->
                     logger.verbose(TAG) { "writeConfig: storageEditor.commit() resulted in: $commited" }
                 }

@@ -559,6 +559,12 @@
             android:title="@string/global_settings_privacy_incognito_keyboard"
             />
 
+        <CheckBoxPreference
+            android:key="privacy_app_lock"
+            android:summary="@string/global_settings_privacy_app_lock_detail"
+            android:title="@string/global_settings_privacy_app_lock"
+            />
+
     </PreferenceScreen>
 
     <PreferenceScreen

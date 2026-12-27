@@ -6,4 +6,11 @@
     <string name="cancel_action">Cancel</string>
     <!-- Accessible name for the star button -->
     <string name="star_button_description">Star</string>
+
+    <!-- App lock -->
+    <string name="app_lock_title">Thunderbird is locked</string>
+    <string name="app_lock_hint">Unlock to view your messages</string>
+    <string name="app_lock_unlock_action">Unlock</string>
+    <string name="app_lock_prompt_title">Unlock Thunderbird</string>
+    <string name="app_lock_prompt_subtitle">Verify it\'s you to see your messages</string>
 </resources>

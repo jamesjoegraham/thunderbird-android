@@ -23,6 +23,8 @@ import androidx.lifecycle.asLiveData
 import com.fsck.k9.controller.push.PushController
 import java.util.Locale
 import kotlin.math.max
+import com.fsck.k9.ui.base.lock.AppLockGuard
+import com.fsck.k9.ui.base.lock.AppLockManager
 import net.thunderbird.core.ui.theme.api.Theme
 import net.thunderbird.core.ui.theme.manager.ThemeManager
 import org.koin.android.ext.android.inject
@@ -35,6 +37,9 @@ abstract class BaseActivity(
     private val pushController: PushController by inject()
     protected val themeManager: ThemeManager by inject()
     private val appLanguageManager: AppLanguageManager by inject()
+    private val appLockManager: AppLockManager by inject()
+
+    private var appLockGuard: AppLockGuard? = null
 
     private var overrideLocaleOnLaunch: Locale? = null
 
@@ -62,6 +67,14 @@ abstract class BaseActivity(
 
         setLayoutDirection()
         listenForAppLanguageChanges()
+        initializeAppLock()
+    }
+
+    private fun initializeAppLock() {
+        AppLockGuard(activity = this, appLockManager = appLockManager).also { guard ->
+            appLockGuard = guard
+            lifecycle.addObserver(guard)
+        }
     }
 
     // On Android 12+ the layout direction doesn't seem to be updated when recreating the activity. This is a problem

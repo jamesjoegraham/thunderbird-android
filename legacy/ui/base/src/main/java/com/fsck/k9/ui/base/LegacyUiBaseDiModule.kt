@@ -1,5 +1,6 @@
 package com.fsck.k9.ui.base
 
+import com.fsck.k9.ui.base.lock.AppLockManager
 import com.fsck.k9.ui.base.locale.SystemLocaleManager
 import net.thunderbird.core.ui.animation.manager.AnimationManager
 import net.thunderbird.core.ui.animation.manager.DefaultAnimationManager
@@ -23,4 +24,5 @@ val legacyUiBaseDiModule = module {
     }
     single { AppLanguageManager(systemLocaleManager = get(), displayCoreSettingsPreferenceManager = get()) }
     single { SystemLocaleManager(context = get(), logger = get()) }
+    single { AppLockManager(generalSettingsManager = get()) }
 }
