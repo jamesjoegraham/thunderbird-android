@@ -1,0 +1,179 @@
+---
+# Personal release build of Thunderbird for Android (James's fork).
+#
+# Builds a signed fossBeta (or fossRelease) APK on a GitHub runner and
+# attaches it to a GitHub Release. Requires these repository secrets:
+#   PERSONAL_KEYSTORE_BASE64   base64 of .signing/thunderbird-personal.jks
+#   PERSONAL_KEYSTORE_PASSWORD store password
+#   PERSONAL_KEY_ALIAS         key alias (thunderbird-personal)
+#   PERSONAL_KEY_PASSWORD      key password
+#
+# The beta APK (net.thunderbird.android.beta) installs alongside the Play
+# version. The release APK (net.thunderbird.android) does not - see
+# docs in thunderbird-android-fork skill.
+
+name: Personal Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      buildType:
+        description: Build type to produce (beta installs alongside Play Thunderbird)
+        type: choice
+        default: beta
+        options:
+          - beta
+          - release
+      versionName:
+        description: Optional versionName override (e.g. 28.1). Empty keeps build.gradle.kts value.
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: personal-release-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and release personal APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Show disk usage
+        uses: ./.github/actions/disk-usage
+
+      - name: Cleanup disk
+        uses: ./.github/actions/disk-cleanup
+
+      - name: Setup Gradle environment
+        uses: ./.github/actions/setup-gradle
+
+      - name: Resolve build parameters
+        id: params
+        shell: bash
+        env:
+          INPUT_BUILD_TYPE: ${{ inputs.buildType }}
+          INPUT_VERSION_NAME: ${{ inputs.versionName }}
+        run: |
+          BUILD_TYPE="${INPUT_BUILD_TYPE:-beta}"
+          case "${BUILD_TYPE}" in
+            beta) SUFFIX="b0"; GRADLE_TASK=":app-thunderbird:assembleFossBeta"; APK="app-thunderbird/build/outputs/apk/foss/beta/app-thunderbird-foss-beta.apk" ;;
+            release) SUFFIX=""; GRADLE_TASK=":app-thunderbird:assembleFossRelease"; APK="app-thunderbird/build/outputs/apk/foss/release/app-thunderbird-foss-release.apk" ;;
+            *) echo "::error::Unknown buildType ${BUILD_TYPE}"; exit 1 ;;
+          esac
+          VERSION_NAME=$(grep -oE 'versionName = "[^"]+"' app-thunderbird/build.gradle.kts | head -1 | sed -E 's/.*"(.*)"/\1/')
+          if [[ -n "${INPUT_VERSION_NAME}" ]]; then
+            VERSION_NAME="${INPUT_VERSION_NAME}"
+            sed -i "s/versionName = \"[^\"]*\"/versionName = \"${VERSION_NAME}\"/" app-thunderbird/build.gradle.kts
+          fi
+          # Date-based versionCode (same yDDDHHmm scheme upstream daily uses) so every
+          # release is an installable upgrade over the previous one.
+          VERSION_CODE=$(printf '%d%03d%02d%02d' \
+            $(( $(date -u +%Y) - 2023 )) \
+            $((10#$(date -u +%j))) \
+            $((10#$(date -u +%H))) \
+            $((10#$(date -u +%M))))
+          sed -i "s/versionCode = [0-9]*/versionCode = ${VERSION_CODE}/" app-thunderbird/build.gradle.kts
+          FULL_VERSION="${VERSION_NAME}${SUFFIX}"
+          TAG="personal-${FULL_VERSION}-${VERSION_CODE}"
+          {
+            echo "build_type=${BUILD_TYPE}"
+            echo "gradle_task=${GRADLE_TASK}"
+            echo "apk=${APK}"
+            echo "version_name=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "full_version=${FULL_VERSION}"
+            echo "tag=${TAG}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Building ${FULL_VERSION} (versionCode ${VERSION_CODE}) as ${GRADLE_TASK}"
+
+      - name: Decode signing keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PERSONAL_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "${KEYSTORE_BASE64}" ]]; then
+            echo "::error::Secret PERSONAL_KEYSTORE_BASE64 is not set"
+            exit 1
+          fi
+          mkdir -p .signing
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > .signing/thunderbird-personal.jks
+          chmod 600 .signing/thunderbird-personal.jks
+
+      - name: Write signing properties
+        shell: bash
+        env:
+          BUILD_TYPE: ${{ steps.params.outputs.build_type }}
+          STORE_PASSWORD: ${{ secrets.PERSONAL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PERSONAL_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PERSONAL_KEY_PASSWORD }}
+        run: |
+          if [[ -z "${STORE_PASSWORD}" || -z "${KEY_ALIAS}" || -z "${KEY_PASSWORD}" ]]; then
+            echo "::error::Secret PERSONAL_KEYSTORE_PASSWORD / PERSONAL_KEY_ALIAS / PERSONAL_KEY_PASSWORD is not set"
+            exit 1
+          fi
+          cat > ".signing/tb.${BUILD_TYPE}.signing.properties" <<EOF
+          tb.${BUILD_TYPE}.storeFile=../.signing/thunderbird-personal.jks
+          tb.${BUILD_TYPE}.storePassword=${STORE_PASSWORD}
+          tb.${BUILD_TYPE}.keyAlias=${KEY_ALIAS}
+          tb.${BUILD_TYPE}.keyPassword=${KEY_PASSWORD}
+          EOF
+          chmod 600 ".signing/tb.${BUILD_TYPE}.signing.properties"
+
+      - name: Build signed APK
+        shell: bash
+        env:
+          GRADLE_TASK: ${{ steps.params.outputs.gradle_task }}
+        run: ./gradlew "${GRADLE_TASK}" -Ptb.useUploadKey=false
+
+      - name: Rename APK
+        id: rename
+        shell: bash
+        env:
+          APK: ${{ steps.params.outputs.apk }}
+          FULL_VERSION: ${{ steps.params.outputs.full_version }}
+        run: |
+          if [[ ! -f "${APK}" ]]; then
+            echo "::error::APK not found at ${APK}"
+            ls -lR app-thunderbird/build/outputs/apk/foss/ || true
+            exit 1
+          fi
+          OUT="thunderbird-${FULL_VERSION}-personal.apk"
+          cp "${APK}" "${OUT}"
+          echo "file=${OUT}" >> "${GITHUB_OUTPUT}"
+          sha256sum "${OUT}"
+          ls -l "${OUT}"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: thunderbird-${{ steps.params.outputs.full_version }}-personal
+          path: ${{ steps.rename.outputs.file }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          token: ${{ github.token }}
+          tag_name: ${{ steps.params.outputs.tag }}
+          name: Thunderbird ${{ steps.params.outputs.full_version }} (personal)
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: ${{ steps.rename.outputs.file }}
+          body: |
+            Personal build of Thunderbird for Android ${{ steps.params.outputs.full_version }} (versionCode ${{ steps.params.outputs.version_code }}).
+
+            - Build type: `${{ steps.params.outputs.build_type }}` (app id ${{ steps.params.outputs.build_type == 'beta' && 'net.thunderbird.android.beta' || 'net.thunderbird.android' }})
+            - Signed with the personal release key
+            - Built from ${{ github.sha }}
+
+            Install on the phone: `adb install -r thunderbird-${{ steps.params.outputs.full_version }}-personal.apk`
